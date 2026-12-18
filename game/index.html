@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Midnight Kitchen — Recipe Duel</title>
+<style>
+  /* ===== Midnight Kitchen: table, cards and screens ===== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ink: #241a12; --cream: #fff6df; --gold: #ffc857; --felt: #14532d;
+    --spice: #e63946; --sweet: #f59e0b; --sour: #65a30d; --umami: #7c3aed;
+  }
+  html, body { height: 100%; }
+  body {
+    font-family: Georgia, "Times New Roman", serif; color: #fff8e7; overflow: hidden;
+    background:
+      radial-gradient(420px 240px at 18% -40px, rgba(255,190,80,.55), transparent 65%),
+      radial-gradient(420px 240px at 82% -40px, rgba(255,190,80,.5), transparent 65%),
+      radial-gradient(900px 520px at 50% 115%, #3b1d0f, transparent 70%),
+      linear-gradient(180deg, #10182e 0%, #1b2340 34%, #2a1a12 100%);
+  }
+  button { font: inherit; cursor: pointer; }
+  #app { height: 100vh; max-width: 1280px; margin: 0 auto; padding: 8px 18px 10px; display: flex; flex-direction: column; gap: 6px; position: relative; }
+
+  /* header strip: round, score, decks */
+  #topbar { display: flex; align-items: center; gap: 14px; height: 42px; }
+  #topbar .brand { font-size: 21px; font-weight: bold; letter-spacing: .4px; color: var(--gold); text-shadow: 0 2px 8px #000; }
+  .pill { background: rgba(0,0,0,.45); border: 1px solid rgba(255,200,87,.55); border-radius: 999px; padding: 4px 13px; font-size: 15px; white-space: nowrap; }
+  .pill b { color: var(--gold); }
+  #topbar .spacer { flex: 1; }
+  .smallbtn { background: #3a2a18; color: #ffe9b8; border: 1px solid #a97c3f; border-radius: 9px; padding: 5px 13px; font-size: 14px; }
+  .smallbtn:hover { background: #57401f; }
+
+  /* opponent row: Bruno, his open hand, his resources */
+  #oppRow { display: flex; gap: 12px; align-items: stretch; }
+  .chefPanel { width: 236px; flex: none; background: linear-gradient(160deg, rgba(58,32,16,.92), rgba(24,16,28,.94)); border: 2px solid #a97c3f; border-radius: 16px; padding: 8px 12px; box-shadow: 0 8px 22px rgba(0,0,0,.5); }
+  .chefPanel .who { display: flex; align-items: center; gap: 9px; }
+  .avatar { font-size: 38px; width: 56px; height: 56px; flex: none; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe9b8, #d99a3d 70%); border: 3px solid #fff3d6; }
+  .chefPanel h2 { font-size: 18px; white-space: nowrap; color: #ffe9b8; line-height: 1.05; }
+  .chefPanel .sub { font-size: 12.5px; color: #d8c49a; font-style: italic; }
+  .lifeBar { height: 17px; border-radius: 9px; background: #3a0d12; border: 1px solid #000; overflow: hidden; margin-top: 7px; position: relative; }
+  .lifeFill { height: 100%; background: linear-gradient(90deg, #e63946, #ff8fa3); transition: width .5s ease; }
+  .lifeText { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; font-weight: bold; text-shadow: 0 1px 3px #000; }
+  .resources { display: flex; gap: 8px; margin-top: 7px; font-size: 15px; }
+  .resources span { background: rgba(0,0,0,.4); border-radius: 8px; padding: 2px 9px; }
+  .flash { animation: flash .55s ease; }
+  @keyframes flash { 0% { filter: brightness(2.1); } 100% { filter: brightness(1); } }
+
+  .handZone { flex: 1; }
+  .zoneLabel { font-size: 13px; letter-spacing: 2px; color: #ffd98a; text-transform: uppercase; margin-bottom: 3px; text-shadow: 0 1px 4px #000; }
+  .handRow { display: flex; gap: 8px; justify-content: center; min-height: 132px; }
+
+  /* ===== cards: colour + shape tag, cost flame, big power ===== */
+  .card {
+    width: 150px; height: 204px; flex: none; border-radius: 14px; color: var(--ink); position: relative;
+    background: linear-gradient(165deg, #fffdf4, var(--cream) 55%, #f3dfae);
+    border: 3px solid #8a6428; box-shadow: 0 10px 20px rgba(0,0,0,.55), inset 0 0 0 3px #fffdf4;
+    padding: 26px 10px 8px; text-align: center; transition: transform .16s ease, box-shadow .16s ease;
+    animation: dealIn .38s ease both;
+  }
+  @keyframes dealIn { from { transform: translateY(26px) rotate(2deg); opacity: 0; } to { opacity: 1; } }
+  .card .tag { position: absolute; top: 0; left: 0; right: 0; height: 24px; border-radius: 10px 10px 0 0; color: #fff; font-size: 12.5px; font-weight: bold; letter-spacing: 1.6px; display: grid; place-items: center; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+  .tag-spice { background: linear-gradient(90deg, #b91c1c, var(--spice)); }
+  .tag-sweet { background: linear-gradient(90deg, #b45309, var(--sweet)); }
+  .tag-sour  { background: linear-gradient(90deg, #3f6212, var(--sour)); }
+  .tag-umami { background: linear-gradient(90deg, #5b21b6, var(--umami)); }
+  .card .icon { font-size: 47px; line-height: 1.15; filter: drop-shadow(0 3px 3px rgba(0,0,0,.3)); }
+  .card h3 { font-size: 16.5px; line-height: 1.08; min-height: 36px; display: grid; place-items: center; }
+  .card .kind { font-size: 11.5px; letter-spacing: 1.4px; text-transform: uppercase; color: #7a5a22; font-weight: bold; }
+  .card .text { font-size: 12.5px; line-height: 1.22; color: #4a3820; min-height: 31px; }
+  .cost { position: absolute; top: 30px; left: 7px; width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffd98a, #ea580c 72%); border: 2px solid #7c2d12; color: #fff; font-weight: bold; font-size: 18px; display: grid; place-items: center; text-shadow: 0 1px 2px #000; z-index: 2; }
+  .power { position: absolute; bottom: 7px; right: 8px; min-width: 38px; height: 38px; padding: 0 5px; border-radius: 11px; background: #241a12; color: var(--gold); font-weight: bold; font-size: 20px; display: grid; place-items: center; border: 2px solid var(--gold); }
+  .keyHint { position: absolute; bottom: 8px; left: 9px; font-size: 12px; background: #e8d5a8; border: 1px solid #a97c3f; border-radius: 5px; padding: 0 6px; color: #5b421a; }
+  .card.small { width: 104px; height: 132px; padding: 22px 6px 6px; border-width: 2px; }
+  .card.small .tag { height: 19px; font-size: 10px; }
+  .card.small .icon { font-size: 30px; }
+  .card.small h3 { font-size: 12.5px; min-height: 28px; }
+  .card.small .text, .card.small .kind { display: none; }
+  .card.small .cost { top: 23px; left: 4px; width: 25px; height: 25px; font-size: 14px; }
+  .card.small .power { bottom: 5px; right: 5px; min-width: 29px; height: 29px; font-size: 16px; }
+  #playerHand .card { margin-left: -14px; transform-origin: 50% 115%; }
+  #playerHand .card:first-child { margin-left: 0; }
+  #playerHand .card.playable { cursor: pointer; }
+  #playerHand .card.playable:hover, #playerHand .card.selected { transform: translateY(-20px) rotate(0deg) scale(1.06) !important; box-shadow: 0 22px 34px rgba(0,0,0,.65), 0 0 0 3px var(--gold); z-index: 5; }
+  .card.unaffordable { filter: grayscale(.55) brightness(.82); }
+
+  /* ===== the felt table: counters, combo tracker, log ===== */
+  #table {
+    flex: 1; min-height: 168px; border-radius: 26px; position: relative; padding: 10px 16px;
+    background:
+      radial-gradient(700px 240px at 50% 45%, rgba(255,230,160,.16), transparent 70%),
+      repeating-linear-gradient(45deg, rgba(255,255,255,.022) 0 6px, transparent 6px 12px),
+      radial-gradient(ellipse at center, #1d7a46 0%, var(--felt) 58%, #0b3d22 100%);
+    border: 6px solid #5b3a17; box-shadow: inset 0 0 60px rgba(0,0,0,.65), 0 12px 30px rgba(0,0,0,.55);
+    display: grid; grid-template-columns: 1fr 252px; gap: 14px; align-items: stretch;
+  }
+  #table > div:first-child { display: flex; flex-direction: column; justify-content: space-evenly; }
+  .tray { display: flex; align-items: center; gap: 9px; min-height: 72px; background: rgba(0,0,0,.18); border: 1px dashed rgba(255,233,184,.35); border-radius: 16px; padding: 8px 12px; }
+  #table::before { content: '🍽️'; position: absolute; left: 38%; top: 50%; transform: translate(-50%,-50%); font-size: 130px; opacity: .13; pointer-events: none; }
+  .trayLabel { width: 118px; flex: none; font-size: 13px; letter-spacing: 1.2px; text-transform: uppercase; color: #ffe9b8; text-shadow: 0 1px 3px #000; }
+  .trayLabel b { display: block; font-size: 20px; color: #fff; letter-spacing: 0; }
+  .plated { display: flex; gap: 8px; flex-wrap: wrap; }
+  .dishChip { display: flex; align-items: center; gap: 8px; background: linear-gradient(160deg, #fffdf4, #f3dfae); color: var(--ink); border: 2px solid #8a6428; border-radius: 12px; padding: 5px 12px 5px 8px; box-shadow: 0 6px 12px rgba(0,0,0,.45); animation: dealIn .35s ease both; }
+  .dishChip .dIcon { font-size: 34px; }
+  .dishChip .dName { font-size: 16px; font-weight: bold; line-height: 1.05; }
+  .dishChip .dTag { font-size: 11px; letter-spacing: 1.2px; font-weight: bold; }
+  .dishChip .dPow { background: #241a12; color: var(--gold); border: 2px solid var(--gold); border-radius: 9px; font-weight: bold; font-size: 18px; padding: 1px 8px; }
+  .emptyTray { color: rgba(255,248,231,.55); font-style: italic; font-size: 15px; }
+  #serveDivider { text-align: center; color: #ffd98a; font-size: 14px; letter-spacing: 3px; margin: 1px 0; text-shadow: 0 1px 3px #000; }
+  #sidePanel { background: rgba(0,0,0,.42); border: 1px solid rgba(255,200,87,.5); border-radius: 16px; padding: 9px 13px; display: flex; flex-direction: column; gap: 5px; }
+  #sidePanel h4 { font-size: 13px; letter-spacing: 2px; color: var(--gold); text-transform: uppercase; }
+  .comboDots { display: flex; gap: 6px; font-size: 21px; }
+  .comboDots .dot { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.12); border: 2px dashed rgba(255,255,255,.35); font-size: 17px; }
+  .comboDots .dot.on-spice { background: var(--spice); border-style: solid; }
+  .comboDots .dot.on-sweet { background: var(--sweet); border-style: solid; }
+  .comboDots .dot.on-sour { background: var(--sour); border-style: solid; }
+  .comboDots .dot.on-umami { background: var(--umami); border-style: solid; }
+  #comboText { font-size: 13.5px; color: #ffe9b8; line-height: 1.3; }
+  #log { font-size: 14px; line-height: 1.32; color: #fff8e7; border-top: 1px solid rgba(255,255,255,.2); padding-top: 6px; min-height: 38px; }
+
+  /* player row + controls */
+  #playerRow { display: flex; gap: 12px; align-items: stretch; }
+  #playerHand { display: flex; justify-content: center; flex: 1; min-height: 208px; padding-top: 4px; }
+  #controls { width: 200px; flex: none; display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+  #endTurn { background: linear-gradient(180deg, #ffb020, #ea580c); color: #fff; border: 3px solid #ffe9b8; border-radius: 15px; font-size: 21px; font-weight: bold; padding: 13px 8px; box-shadow: 0 10px 22px rgba(234,88,12,.45); text-shadow: 0 1px 3px rgba(0,0,0,.45); }
+  #endTurn:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
+  #endTurn:disabled { filter: grayscale(.7) brightness(.7); cursor: wait; }
+  #turnHint { text-align: center; font-size: 13.5px; color: #ffd98a; line-height: 1.35; }
+
+  /* ===== full screens: title, win, loss ===== */
+  .screen { position: absolute; inset: 0; z-index: 20; display: none; place-items: center; text-align: center; padding: 26px; background: radial-gradient(760px 420px at 50% 30%, rgba(255,190,80,.22), transparent 70%), linear-gradient(180deg, rgba(13,18,38,.94), rgba(34,18,10,.96)); border-radius: 18px; }
+  .screen.show { display: grid; }
+  .screen .moon { font-size: 44px; }
+  .screen h1 { font-size: 57px; line-height: 1.02; color: var(--gold); text-shadow: 0 4px 0 #7c2d12, 0 10px 30px #000; letter-spacing: 1px; }
+  .screen h1 .thin { display: block; font-size: 30px; letter-spacing: 9px; color: #fff3d6; text-shadow: 0 3px 14px #000; margin-top: 4px; }
+  .screen .tagline { font-size: 19px; font-style: italic; color: #ffe9b8; margin: 10px auto 4px; max-width: 760px; line-height: 1.35; }
+  .heroFan { display: flex; justify-content: center; margin: 8px 0 2px; }
+  .heroFan .card { width: 132px; height: 180px; }
+  .heroFan .card { margin-left: -26px; }
+  .heroFan .card:first-child { margin-left: 0; }
+  .rules { display: flex; gap: 12px; justify-content: center; margin: 12px auto 16px; max-width: 920px; }
+  .rule { flex: 1; background: rgba(0,0,0,.45); border: 1px solid rgba(255,200,87,.55); border-radius: 14px; padding: 10px 14px; font-size: 15px; line-height: 1.38; color: #fff3d6; }
+  .rule b { color: var(--gold); display: block; font-size: 16px; margin-bottom: 3px; }
+  .bigbtn { background: linear-gradient(180deg, #ffb020, #ea580c); color: #fff; border: 3px solid #ffe9b8; border-radius: 16px; font-size: 25px; font-weight: bold; padding: 14px 44px; box-shadow: 0 14px 30px rgba(234,88,12,.5); text-shadow: 0 1px 3px rgba(0,0,0,.45); }
+  .bigbtn:hover { filter: brightness(1.13); transform: translateY(-2px); }
+  .keys { margin-top: 11px; font-size: 14px; color: #d8c49a; }
+  .screen .finalScore { font-size: 24px; color: #fff3d6; margin: 8px 0 16px; }
+  .screen .finalScore b { color: var(--gold); }
+  #winScreen h1 { color: #ffd23f; }
+  #lossScreen h1 { color: #c4b5fd; text-shadow: 0 4px 0 #312e81, 0 10px 30px #000; }
+  .stars { font-size: 42px; letter-spacing: 8px; }
+  body.still * { animation: none !important; transition: none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div class="brand">🌙 Midnight Kitchen</div>
+    <div class="pill" id="roundPill">Round <b>1</b></div>
+    <div class="pill" id="scorePill">⭐ Score <b>0</b></div>
+    <div class="pill" id="deckPill">🂠 Your deck <b>25</b> · Bruno <b>25</b></div>
+    <div class="spacer"></div>
+    <button class="smallbtn" id="soundBtn" title="Toggle sound">🔊 Sound</button>
+    <button class="smallbtn" id="restartBtn" title="Restart (R)">↻ Restart</button>
+  </div>
+
+  <div id="oppRow">
+    <div class="chefPanel" id="oppPanel">
+      <div class="who"><div class="avatar">🦉</div>
+        <div><h2>Bruno the Night Owl</h2><div class="sub">rival sous-chef · open hand</div></div>
+      </div>
+      <div class="lifeBar"><div class="lifeFill" id="oppLifeFill"></div><div class="lifeText" id="oppLifeText"></div></div>
+      <div class="resources"><span id="oppHeat"></span><span id="oppShield"></span></div>
+    </div>
+    <div class="handZone">
+      <div class="zoneLabel">Bruno's hand — face up, read his plan</div>
+      <div class="handRow" id="oppHand"></div>
+    </div>
+  </div>
+
+  <div id="table">
+    <div>
+      <div class="tray"><div class="trayLabel">Bruno's counter<b id="oppCounterPow">★ 0</b></div><div class="plated" id="oppCounter"></div></div>
+      <div id="serveDivider">✦ &nbsp;DISHES SERVE AT END OF TURN&nbsp; ✦</div>
+      <div class="tray"><div class="trayLabel">Your counter<b id="myCounterPow">★ 0</b></div><div class="plated" id="myCounter"></div></div>
+    </div>
+    <div id="sidePanel">
+      <h4>🍽 Combo tracker</h4>
+      <div class="comboDots" id="comboDots"></div>
+      <div id="comboText">Repeat a flavour: <b>+2 serve</b>. Three flavours: <b>tasting menu</b> — heal 2, draw 1.</div>
+      <div id="log"></div>
+    </div>
+  </div>
+
+  <div id="playerRow">
+    <div class="chefPanel" id="myPanel">
+      <div class="who"><div class="avatar">🧑‍🍳</div>
+        <div><h2>You, Head Chef</h2><div class="sub">defend the midnight menu</div></div>
+      </div>
+      <div class="lifeBar"><div class="lifeFill" id="myLifeFill"></div><div class="lifeText" id="myLifeText"></div></div>
+      <div class="resources"><span id="myHeat"></span><span id="myShield"></span></div>
+    </div>
+    <div id="playerHand"></div>
+    <div id="controls">
+      <button id="endTurn">Serve &amp; End Turn ▸</button>
+      <div id="turnHint">Click a card, press <b>1–7</b>, or <b>← → + Enter</b>.<br><b>E</b> serves &amp; ends turn.</div>
+    </div>
+  </div>
+
+  <div class="screen" id="titleScreen">
+    <div>
+      <div class="moon">🌙 🍳 🌙</div>
+      <h1>MIDNIGHT KITCHEN<span class="thin">RECIPE DUEL</span></h1>
+      <p class="tagline">Bruno the Night Owl wants your head-chef hat. Out-cook him before dawn:
+        plate dishes, chain flavours, and serve his appetite down to zero.</p>
+      <div class="heroFan" id="heroFan"></div>
+      <div class="rules">
+        <div class="rule"><b>🔥 Spend Heat, plate dishes</b>Cards cost Heat. Dishes on your counter serve their ★ power at end of turn — shields soak it up.</div>
+        <div class="rule"><b>🍽 Chain flavours</b>Repeat a flavour for +2 serve. Play three different flavours for a tasting menu: heal 2, draw 1.</div>
+        <div class="rule"><b>🦉 Read Bruno</b>His hand is face up. See a big dish coming? Plate a shield. See shields? Save your finale.</div>
+      </div>
+      <button class="bigbtn" id="startBtn">▶ &nbsp;Start the Duel</button>
+      <div class="keys">Mouse or keyboard · 1–7 play a card · ← → select · Enter play · E end turn · R restart</div>
+    </div>
+  </div>
+
+  <div class="screen" id="winScreen">
+    <div>
+      <div class="stars">⭐⭐⭐</div>
+      <h1>DAWN SERVICE!<span class="thin">YOU WIN THE KITCHEN</span></h1>
+      <p class="tagline">Bruno bows, full and defeated. The midnight menu is yours — every plate a legend.</p>
+      <div class="finalScore" id="winScore"></div>
+      <button class="bigbtn" id="winRestart">↻ &nbsp;Cook Again</button>
+      <div class="keys">Press R or Enter to play again</div>
+    </div>
+  </div>
+
+  <div class="screen" id="lossScreen">
+    <div>
+      <div class="moon">🦉 🌑 🍽</div>
+      <h1>KITCHEN CLOSED<span class="thin">BRUNO TAKES THE HAT</span></h1>
+      <p class="tagline">The owl plates the final course and the lights go out. Sharpen your knives and duel again.</p>
+      <div class="finalScore" id="lossScore"></div>
+      <button class="bigbtn" id="lossRestart">↻ &nbsp;Rematch Bruno</button>
+      <div class="keys">Press R or Enter to play again</div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ===== Midnight Kitchen — Recipe Duel =====
+   A complete card duel vs an AI sous-chef. Open opponent hand,
+   flavour combos, shields, Heat economy, serve-at-end-of-turn. */
+
+// ---------- card catalogue: name, flavour tag, cost, power, icon, kind, text ----------
+const TAGS = {
+  spice: { label: "▲ SPICE", shape: "▲", color: "#e63946" },
+  sweet: { label: "● SWEET", shape: "●", color: "#f59e0b" },
+  sour:  { label: "◆ SOUR",  shape: "◆", color: "#65a30d" },
+  umami: { label: "■ UMAMI", shape: "■", color: "#7c3aed" },
+};
+const CATALOGUE = [
+  ["Pepper Spark",    "spice", 1, 2, "🌶️", "dish",   "A quick, rude little bite."],
+  ["Chili Volcano",   "spice", 3, 6, "🌋", "dish",   "Erupts politely. Then not."],
+  ["Ginger Snapfire", "spice", 2, 4, "🧄", "dish",   "Warm first, wild second."],
+  ["Curry Comet",     "spice", 4, 8, "🍛", "dish",   "Arrives loud, leaves stars."],
+  ["Honey Glaze",     "sweet", 2, 3, "🍯", "dish",   "Serve 3, heal 1."],
+  ["Berry Tart",      "sweet", 2, 4, "🫐", "dish",   "Midnight berries, sharp crust."],
+  ["Caramel Shield",  "sweet", 2, 5, "🍮", "shield", "Gain 5 shield."],
+  ["Sugar Rush",      "sweet", 1, 0, "🍬", "trick",  "Draw 2 cards."],
+  ["Lemon Zest",      "sour",  1, 3, "🍋", "dish",   "Small card, huge face."],
+  ["Citrus Splash",   "sour",  3, 5, "🍊", "dish",   "Serve 5, draw 1."],
+  ["Pickle Parry",    "sour",  1, 4, "🥒", "shield", "Gain 4 shield."],
+  ["Vinegar Veil",    "sour",  3, 8, "🍾", "shield", "Gain 8 shield."],
+  ["Miso Moon Soup",  "umami", 3, 5, "🍲", "dish",   "Serve 5, heal 2."],
+  ["Mushroom Umami",  "umami", 2, 4, "🍄", "dish",   "Forest floor, fine dining."],
+  ["Broth Barrier",   "umami", 2, 6, "🥣", "shield", "Gain 6 shield."],
+  ["Truffle Finale",  "umami", 5, 10,"🥘", "dish",   "The dish dawn talks about."],
+];
+const HEAL_ON_PLATE = { "Honey Glaze": 1, "Miso Moon Soup": 2 };
+const DRAW_ON_PLATE = { "Citrus Splash": 1 };
+let nextId = 1;
+function makeCard(row) {
+  return { id: nextId++, name: row[0], tag: row[1], cost: row[2], power: row[3], icon: row[4], kind: row[5], text: row[6] };
+}
+function cardByName(name) { return makeCard(CATALOGUE.find((r) => r[0] === name)); }
+
+// ---------- seeded shuffle so screenshot states are deterministic ----------
+function mulberry(seed) {
+  return function () {
+    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function buildDeck(rand) {
+  const deck = [];
+  for (const row of CATALOGUE) { deck.push(makeCard(row)); deck.push(makeCard(row)); }
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+// ---------- game state ----------
+const MAX_LIFE = 24;
+let S = null;
+function freshChef() {
+  return { life: MAX_LIFE, shield: 0, heat: 3, heatMax: 3, hand: [], counter: [], deck: [], discard: [], tagsPlayed: [], comboBonus: 0, tastingDone: false };
+}
+function newGame(seed) {
+  const rand = mulberry(seed || (Date.now() % 100000));
+  S = { me: freshChef(), opp: freshChef(), round: 1, score: 0, turn: "me", over: false, selected: 0, log: "" };
+  S.me.deck = buildDeck(rand);
+  S.opp.deck = buildDeck(rand);
+  drawCards(S.me, 5); drawCards(S.opp, 5);
+  say("Your move, Head Chef. Plate dishes, then Serve & End Turn.");
+}
+function drawCards(chef, n) {
+  for (let i = 0; i < n; i++) {
+    if (chef.hand.length >= 7) return;
+    if (!chef.deck.length) { chef.deck = chef.discard.splice(0); }
+    if (chef.deck.length) chef.hand.push(chef.deck.pop());
+  }
+}
+function say(msg) { S.log = msg; }
+
+// ---------- tiny synth: plate, serve and fanfare blips ----------
+let audioCtx = null, soundOn = true;
+function blip(freq, dur, type) {
+  if (!soundOn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "triangle"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) { /* sound is decoration only */ }
+}
+
+// ---------- playing a card (shared by player clicks and Bruno's AI) ----------
+function canPlay(chef, card) {
+  return chef.heat >= card.cost && (card.kind !== "dish" || chef.counter.length < 4);
+}
+function playCard(chef, foe, index, who) {
+  const card = chef.hand[index];
+  if (!card || !canPlay(chef, card)) return false;
+  chef.hand.splice(index, 1);
+  chef.heat -= card.cost;
+  // flavour combo bookkeeping
+  if (chef.tagsPlayed.includes(card.tag)) {
+    chef.comboBonus += 2;
+    say(who + " repeats " + TAGS[card.tag].label + " — combo! +2 serve.");
+    blip(880, 0.16, "square");
+  }
+  chef.tagsPlayed.push(card.tag);
+  if (!chef.tastingDone && new Set(chef.tagsPlayed).size >= 3) {
+    chef.tastingDone = true;
+    chef.life = Math.min(MAX_LIFE, chef.life + 2);
+    drawCards(chef, 1);
+    say(who + " completes a tasting menu — heal 2, draw 1!");
+    blip(1174, 0.22, "triangle");
+  }
+  if (card.kind === "dish") {
+    chef.counter.push(card);
+    if (HEAL_ON_PLATE[card.name]) chef.life = Math.min(MAX_LIFE, chef.life + HEAL_ON_PLATE[card.name]);
+    if (DRAW_ON_PLATE[card.name]) drawCards(chef, DRAW_ON_PLATE[card.name]);
+    say(who + " plates " + card.icon + " " + card.name + " (★" + card.power + ").");
+    blip(523, 0.12);
+  } else if (card.kind === "shield") {
+    chef.shield += card.power;
+    chef.discard.push(card);
+    say(who + " raises " + card.icon + " " + card.name + " — +" + card.power + " shield.");
+    blip(392, 0.14, "sine");
+  } else { // trick
+    drawCards(chef, 2);
+    chef.discard.push(card);
+    say(who + " pops " + card.icon + " " + card.name + " and draws 2.");
+    blip(784, 0.12);
+  }
+  return true;
+}
+function counterPower(chef) {
+  return chef.counter.reduce((sum, c) => sum + c.power, 0) + chef.comboBonus;
+}
+// End of a chef's turn: their counter serves into the foe's shield, then life.
+function serveCounter(chef, foe, who, foeName) {
+  const raw = counterPower(chef);
+  const blocked = Math.min(foe.shield, raw);
+  foe.shield -= blocked;
+  const damage = raw - blocked;
+  foe.life -= damage;
+  if (who === "You") S.score += damage * 10 + (raw > 0 ? 5 : 0);
+  chef.discard.push(...chef.counter.splice(0));
+  chef.comboBonus = 0; chef.tagsPlayed = []; chef.tastingDone = false;
+  if (raw === 0) say(who + " serve nothing — an empty counter.");
+  else say(who + " serve ★" + raw + (blocked ? ", " + blocked + " soaked by shield" : "") +
+           " — " + foeName + " take " + damage + " appetite damage!");
+  if (damage > 0) blip(196, 0.25, "sawtooth");
+  return damage;
+}
+function checkGameOver() {
+  if (S.opp.life <= 0) { endGame(true); return true; }
+  if (S.me.life <= 0) { endGame(false); return true; }
+  return false;
+}
+function endGame(won) {
+  S.over = true;
+  if (won) S.score += 100 + S.me.life * 5;
+  document.getElementById(won ? "winScore" : "lossScore").innerHTML =
+    "⭐ Final score <b>" + S.score + "</b> · Round <b>" + S.round + "</b> · Your appetite <b>" +
+    Math.max(0, S.me.life) + "/" + MAX_LIFE + "</b> · Bruno <b>" + Math.max(0, S.opp.life) + "/" + MAX_LIFE + "</b>";
+  document.getElementById(won ? "winScreen" : "lossScreen").classList.add("show");
+  blip(won ? 1046 : 165, 0.5, "triangle");
+  render();
+}
+
+// ---------- turn flow ----------
+function startTurn(chef) {
+  chef.heatMax = Math.min(3 + S.round - 1, 8);
+  chef.heat = chef.heatMax;
+  drawCards(chef, 2);
+}
+function playerPlay(index) {
+  if (!S || S.over || S.turn !== "me") return;
+  if (playCard(S.me, S.opp, index, "You")) {
+    S.selected = Math.max(0, Math.min(S.selected, S.me.hand.length - 1));
+    render();
+  } else {
+    say("Not enough Heat 🔥 — or your counter is full (4 dishes).");
+    blip(140, 0.15, "square"); render();
+  }
+}
+function playerEndTurn() {
+  if (!S || S.over || S.turn !== "me") return;
+  serveCounter(S.me, S.opp, "You", "Bruno");
+  flashPanel("oppPanel");
+  render();
+  if (checkGameOver()) return;
+  S.turn = "opp";
+  render();
+  setTimeout(brunoTurn, 750);
+}
+// Bruno's AI: shield against a loaded counter, else plate his biggest
+// affordable dish, chain flavours when close, trick when hand is thin.
+function brunoChoose() {
+  const me = S.opp, foe = S.me;
+  const playable = me.hand.map((c, i) => [c, i]).filter(([c]) => canPlay(me, c));
+  if (!playable.length) return -1;
+  const incoming = counterPower(foe);
+  const shield = playable.filter(([c]) => c.kind === "shield").sort((a, b) => b[0].power - a[0].power)[0];
+  if (shield && incoming >= 6 && me.shield < incoming) return shield[1];
+  if (me.life <= 8 && shield) return shield[1];
+  const dishes = playable.filter(([c]) => c.kind === "dish")
+    .sort((a, b) => (b[0].power + (me.tagsPlayed.includes(b[0].tag) ? 2 : 0)) -
+                    (a[0].power + (me.tagsPlayed.includes(a[0].tag) ? 2 : 0)));
+  if (dishes.length) return dishes[0][1];
+  const trick = playable.find(([c]) => c.kind === "trick");
+  if (trick && me.hand.length <= 4) return trick[1];
+  if (shield) return shield[1];
+  return playable[0][1];
+}
+function brunoTurn() {
+  if (S.over) return;
+  startTurn(S.opp);
+  say("Bruno studies his open hand…");
+  render();
+  const step = () => {
+    if (S.over) return;
+    const idx = brunoChoose();
+    if (idx >= 0 && playCard(S.opp, S.me, idx, "Bruno")) {
+      render();
+      setTimeout(step, 680);
+      return;
+    }
+    serveCounter(S.opp, S.me, "Bruno", "You");
+    flashPanel("myPanel");
+    render();
+    if (checkGameOver()) return;
+    S.round += 1;
+    S.turn = "me";
+    startTurn(S.me);
+    say("Round " + S.round + " — your move. Heat refilled, drew 2.");
+    render();
+  };
+  setTimeout(step, 620);
+}
+function flashPanel(id) {
+  const el = document.getElementById(id);
+  el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+}
+
+// ---------- rendering ----------
+function cardHTML(card, opts) {
+  opts = opts || {};
+  const tag = TAGS[card.tag];
+  const fan = opts.fan !== undefined ? ' style="transform:rotate(' + opts.fan + 'deg)"' : "";
+  const cls = "card" + (opts.small ? " small" : "") +
+    (opts.playable ? " playable" : "") + (opts.dim ? " unaffordable" : "") +
+    (opts.selected ? " selected" : "");
+  const kindLabel = card.kind === "dish" ? "Dish · serves ★" : card.kind === "shield" ? "Shield 🛡" : "Trick ✨";
+  return '<div class="' + cls + '"' + fan + (opts.index !== undefined ? ' data-index="' + opts.index + '"' : "") + ">" +
+    '<div class="tag tag-' + card.tag + '">' + tag.label + "</div>" +
+    '<div class="cost" title="Heat cost">' + card.cost + "</div>" +
+    '<div class="icon">' + card.icon + "</div>" +
+    "<h3>" + card.name + "</h3>" +
+    '<div class="kind">' + kindLabel + "</div>" +
+    '<div class="text">' + card.text + "</div>" +
+    (opts.key !== undefined ? '<div class="keyHint">' + opts.key + "</div>" : "") +
+    '<div class="power">' + (card.kind === "shield" ? "🛡" : "★") + card.power + "</div></div>";
+}
+function dishChipHTML(card) {
+  return '<div class="dishChip"><div class="dIcon">' + card.icon + '</div><div>' +
+    '<div class="dName">' + card.name + '</div>' +
+    '<div class="dTag" style="color:' + TAGS[card.tag].color + '">' + TAGS[card.tag].label + "</div></div>" +
+    '<div class="dPow">★' + card.power + "</div></div>";
+}
+function renderChef(prefix, chef) {
+  const pct = Math.max(0, Math.round((chef.life / MAX_LIFE) * 100));
+  document.getElementById(prefix + "LifeFill").style.width = pct + "%";
+  document.getElementById(prefix + "LifeText").textContent =
+    "❤️ Appetite " + Math.max(0, chef.life) + " / " + MAX_LIFE;
+  document.getElementById(prefix + "Heat").textContent = "🔥 Heat " + chef.heat + "/" + chef.heatMax;
+  document.getElementById(prefix + "Shield").textContent = "🛡 Shield " + chef.shield;
+}
+function render() {
+  if (!S) return;
+  document.getElementById("roundPill").innerHTML = "Round <b>" + S.round + "</b>";
+  document.getElementById("scorePill").innerHTML = "⭐ Score <b>" + S.score + "</b>";
+  document.getElementById("deckPill").innerHTML =
+    "🂠 Your deck <b>" + S.me.deck.length + "</b> · Bruno <b>" + S.opp.deck.length + "</b>";
+  renderChef("opp", S.opp);
+  renderChef("my", S.me);
+  document.getElementById("oppHand").innerHTML = S.opp.hand.length
+    ? S.opp.hand.map((c) => cardHTML(c, { small: true, dim: c.cost > S.opp.heat })).join("")
+    : '<div class="emptyTray">Bruno holds no cards…</div>';
+  const n = S.me.hand.length;
+  document.getElementById("playerHand").innerHTML = n
+    ? S.me.hand.map((c, i) => cardHTML(c, {
+        index: i, key: i + 1, fan: (i - (n - 1) / 2) * 3.2,
+        playable: S.turn === "me" && !S.over && canPlay(S.me, c),
+        dim: !canPlay(S.me, c), selected: i === S.selected && S.turn === "me",
+      })).join("")
+    : '<div class="emptyTray">No cards — serve and end your turn.</div>';
+  document.getElementById("oppCounter").innerHTML = S.opp.counter.length
+    ? S.opp.counter.map(dishChipHTML).join("") : '<div class="emptyTray">Bruno\'s counter is empty</div>';
+  document.getElementById("myCounter").innerHTML = S.me.counter.length
+    ? S.me.counter.map(dishChipHTML).join("") : '<div class="emptyTray">Your counter is empty — plate a dish!</div>';
+  document.getElementById("oppCounterPow").textContent = "★ " + counterPower(S.opp);
+  document.getElementById("myCounterPow").textContent = "★ " + counterPower(S.me);
+  const played = S.turn === "me" ? S.me.tagsPlayed : S.opp.tagsPlayed;
+  document.getElementById("comboDots").innerHTML = Object.keys(TAGS).map((t) =>
+    '<div class="dot' + (played.includes(t) ? " on-" + t : "") + '" title="' + t + '">' + TAGS[t].shape + "</div>").join("");
+  document.getElementById("log").textContent = S.log;
+  const btn = document.getElementById("endTurn");
+  btn.disabled = S.turn !== "me" || S.over;
+  btn.textContent = S.over ? "Duel over" : S.turn === "me" ? "Serve & End Turn ▸" : "Bruno is cooking… 🦉";
+}
+
+// ---------- deterministic screenshot states (?screen=title|table|win|loss) ----------
+function presetTable() {
+  newGame(20261218);
+  S.round = 4; S.score = 235;
+  S.me.life = 17; S.me.shield = 4; S.me.heat = 3; S.me.heatMax = 6;
+  S.opp.life = 13; S.opp.shield = 0; S.opp.heat = 6; S.opp.heatMax = 6;
+  S.me.hand = ["Chili Volcano", "Lemon Zest", "Caramel Shield", "Miso Moon Soup", "Berry Tart"].map(cardByName);
+  S.opp.hand = ["Curry Comet", "Pickle Parry", "Mushroom Umami", "Sugar Rush"].map(cardByName);
+  S.me.counter = ["Ginger Snapfire", "Honey Glaze"].map(cardByName);
+  S.me.tagsPlayed = ["spice", "sweet"];
+  S.opp.counter = ["Berry Tart"].map(cardByName);
+  S.opp.tagsPlayed = ["sweet"];
+  S.me.deck = S.me.deck.slice(0, 19); S.opp.deck = S.opp.deck.slice(0, 18);
+  say("You plate 🍯 Honey Glaze — spice + sweet plated. One more flavour for a tasting menu!");
+}
+function showScreen(name) {
+  for (const id of ["titleScreen", "winScreen", "lossScreen"])
+    document.getElementById(id).classList.remove("show");
+  if (name) document.getElementById(name).classList.add("show");
+}
+function boot() {
+  document.getElementById("heroFan").innerHTML =
+    ["Truffle Finale", "Chili Volcano", "Lemon Zest", "Honey Glaze", "Miso Moon Soup"]
+      .map((name, i) => cardHTML(cardByName(name), { fan: (i - 2) * 7 })).join("");
+  const screen = new URLSearchParams(location.search).get("screen");
+  if (screen) document.body.classList.add("still"); // deterministic screenshot states
+  if (screen === "table") { presetTable(); render(); return; }
+  if (screen === "win" || screen === "loss") {
+    presetTable();
+    if (screen === "win") { S.opp.life = 0; S.me.life = 9; S.score = 420; }
+    else { S.me.life = 0; S.opp.life = 7; S.score = 185; }
+    render(); endGame(screen === "win"); return;
+  }
+  newGame(7); render(); showScreen("titleScreen");
+}
+function startDuel() {
+  showScreen(null);
+  newGame();
+  render();
+  blip(659, 0.18);
+}
+
+// ---------- input: mouse + keyboard ----------
+document.getElementById("playerHand").addEventListener("click", (e) => {
+  const el = e.target.closest("[data-index]");
+  if (el) playerPlay(Number(el.dataset.index));
+});
+document.getElementById("endTurn").addEventListener("click", playerEndTurn);
+document.getElementById("startBtn").addEventListener("click", startDuel);
+document.getElementById("winRestart").addEventListener("click", startDuel);
+document.getElementById("lossRestart").addEventListener("click", startDuel);
+document.getElementById("restartBtn").addEventListener("click", startDuel);
+document.getElementById("soundBtn").addEventListener("click", (e) => {
+  soundOn = !soundOn;
+  e.target.textContent = soundOn ? "🔊 Sound" : "🔇 Muted";
+});
+document.addEventListener("keydown", (e) => {
+  const titleUp = document.getElementById("titleScreen").classList.contains("show");
+  if (titleUp && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); startDuel(); return; }
+  if (S && S.over && (e.key === "Enter" || e.key.toLowerCase() === "r")) { startDuel(); return; }
+  if (e.key.toLowerCase() === "r") { startDuel(); return; }
+  if (!S || S.turn !== "me" || S.over) return;
+  if (e.key >= "1" && e.key <= "7") playerPlay(Number(e.key) - 1);
+  else if (e.key === "ArrowRight") { S.selected = Math.min(S.me.hand.length - 1, S.selected + 1); render(); }
+  else if (e.key === "ArrowLeft") { S.selected = Math.max(0, S.selected - 1); render(); }
+  else if (e.key === "Enter") playerPlay(S.selected);
+  else if (e.key.toLowerCase() === "e" || e.key === " ") { e.preventDefault(); playerEndTurn(); }
+});
+boot();
+</script>
+</body>
+</html>
