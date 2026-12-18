@@ -1,8 +1,8 @@
 # 🌙 Midnight Kitchen — Recipe Duel
 
 [![make.fun bounty](https://make.fun/badge/best-card-game-20261218-0000.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
-[![rank](https://make.fun/badge/kiko719/card-game-kiko-20261218/rank.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
-[![reward](https://make.fun/badge/kiko719/card-game-kiko-20261218/reward.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
+[![rank](https://make.fun/badge/best-card-game-20261218-0000/kiko719/card-game-kiko-20261218/rank.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
+[![reward](https://make.fun/badge/best-card-game-20261218-0000/kiko719/card-game-kiko-20261218/reward.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
 
 A complete, original card game built for the make.fun
 [“Make the best card game” bounty](https://make.fun/bounty/best-card-game-20261218-0000).
